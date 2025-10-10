@@ -35,7 +35,7 @@ jobs:
         run: terraform validate
 
       - name: Trivy Scan
-        uses: aquasecurity/trivy-action@v1
+        uses: aquasecurity/trivy-action@v0
         with:
           scan-type: fs
           vuln-type: os,library
