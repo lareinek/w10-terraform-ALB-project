@@ -7,13 +7,10 @@ on:
   pull_request:
 
 jobs:
-  terraform:
-    name: 'Terraform'
+  # Job 1 : Init, Validate et Scan 
+  init-validate-scan:
+    name: Terraform Init + Validate + Trivy Scan
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      id-token: write
 
     steps:
       - name: Checkout repository
@@ -37,10 +34,80 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
+      - name: Trivy Scan
+        uses: aquasecurity/trivy-action@v1
+        with:
+          scan-type: fs
+          vuln-type: os,library
+          exit-code: 0
+          format: table
+          ignore-unfixed: true
+
+  # Job 2 : Terraform Plan
+
+  plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    needs: init-validate-scan 
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init
+
       - name: Terraform Plan
         run: terraform plan -out=tfplan
 
+      - name: Upload tfplan artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: tfplan
+          path: tfplan
+
+  
+  # Job 3 : Terraform Apply
+  
+  apply:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    needs: plan  
+    if: github.ref == 'refs/heads/main'  
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Download tfplan artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: tfplan
+          path: .
+
       - name: Terraform Apply
-        if: github.ref == 'refs/heads/main'
         run: terraform apply -auto-approve tfplan
-        
