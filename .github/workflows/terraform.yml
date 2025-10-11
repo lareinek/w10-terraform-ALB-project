@@ -78,6 +78,16 @@ jobs:
           name: tfplan
           path: tfplan
 
+      - name: Install Infracost CLI
+        uses: infracost/actions/setup@v2
+        with:
+          version: latest
+
+      - name: Calculate Cost Estimate
+        run: infracost breakdown --path=tfplan --format=table
+        env:
+          INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+
   
   # Job 3 : Terraform Apply
   
